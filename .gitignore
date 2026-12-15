@@ -1,0 +1,7 @@
+/build/*
+!/build/SunsetRush-Cardputer-Adv-SD.bin
+!/build/SunsetRush-PC.exe
+!/build/SunsetRush.gif
+!/build/SunsetRush-Cardputer-Adv.jpg
+.DS_Store
+Thumbs.db

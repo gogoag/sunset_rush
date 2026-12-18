@@ -17,11 +17,11 @@ $options += @('--build-path',$BuildPath,'--output-dir',$out,'--build-property','
 & $Cli @options
 if ($LASTEXITCODE -ne 0) { throw 'ESP32-S3 compilation failed.' }
 $map = Join-Path $out 'sunset_rush.ino.map'
-foreach ($symbol in 'rush_draw_rows','rush_transform_rows') {
+foreach ($symbol in 'rush_draw_rows','rush_transform_rows','rush_trace_rays','rush_shade_row','rush_orbit_row') {
     if (!(Select-String -LiteralPath $map -Quiet -Pattern ("0x[0-9a-f]+\s+" + $symbol + "\s*$"))) {
         throw "Expected linked function missing from the ELF map: $symbol"
     }
 }
-$app = Join-Path $build 'SunsetRush-Cardputer-Adv-SD.bin'
+$app = Join-Path $build 'SunsetRush-v1.4-SD.bin'
 Copy-Item -LiteralPath (Join-Path $out 'sunset_rush.ino.bin') -Destination $app
 Get-FileHash -Algorithm SHA256 -LiteralPath $app

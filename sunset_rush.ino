@@ -2,12 +2,15 @@
 #include <esp_heap_caps.h>
 #include "src/game.h"
 #include "src/race.h"
+#include "src/reflections.h"
+#include "src/surface.h"
+#include "src/orbit.h"
 
 namespace {
 constexpr size_t frameWords = 240 * 135;
 uint16_t* buffer[2] = {};
 unsigned back = 0;
-uint32_t lastTick, nextFrame, statTime, frames, renderUs;
+uint32_t lastTick, nextFrame, statTime, frames, renderUs, slowest;
 bool inFlight = false;
 
 uint16_t controls() {
@@ -23,6 +26,7 @@ uint16_t controls() {
             case 'p': k |= KeyPause; break;
             case 'm': k |= KeyMute; break;
             case 'r': k |= KeyReset; break;
+            case 'c': k |= KeyGarage; break;
         }
     }
     return k;
@@ -70,7 +74,10 @@ void setup() {
     if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) > frameWords*2+40000) {
         buffer[1] = static_cast<uint16_t*>(heap_caps_aligned_alloc(16, frameWords*2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
     }
-    Serial.printf("Sunset Rush | transform %s | raster %s | buffers %d | heap %u\n",
+    Serial.printf("Sunset Rush | sky %s | shader %s | rays %s | transform %s | raster %s | buffers %d | heap %u\n",
+                  rush::orbitAsmActive() ? "Xtensa S3 PASS" : "C++ fallback",
+                  rush::shadeAsmActive() ? "Xtensa S3 PASS" : "C++ fallback",
+                  rush::rayAsmActive() ? "Xtensa S3 PASS" : "C++ fallback",
                   rush::race.transformOK ? "Xtensa S3 PASS" : "C++ fallback",
                   rush::race.asmOK ? "Xtensa S3 PASS" : "C++ fallback",
                   buffer[1] ? 2 : 1, unsigned(ESP.getFreeHeap()));
@@ -89,19 +96,33 @@ void loop() {
     nextFrame += 33333;
     if (int32_t(start - nextFrame) >= 0) nextFrame = start + 33333;
     if (!buffer[1]) waitForPanel();
+    const uint32_t drawStart=micros();
     gameDraw(buffer[back]);
-    renderUs += micros() - start;
+    const uint32_t cost=micros()-drawStart;
+    renderUs+=cost;
+    if (cost>slowest) slowest=cost;
     present(buffer[back]);
     if (buffer[1]) back ^= 1;
     ++frames;
-    if (now - statTime >= 3000) {
+    if (now - statTime >= 1000) {
+        rush::displayFps=int((frames*1000+(now-statTime)/2)/(now-statTime));
+        rush::meanDrawUs=renderUs/frames;
+        rush::peakDrawUs=slowest;
+        // Hysteresis keeps the optional light halos stable near the budget.
+        if (rush::settings.quality!=rush::Shader) rush::trimEffects=false;
+        else if (rush::race.mode==rush::Mode::Racing) {
+            if(rush::meanDrawUs>27000 || rush::displayFps<28) rush::trimEffects=true;
+            else if (rush::meanDrawUs<21500 && rush::displayFps>=30) rush::trimEffects=false;
+        }
         if (Serial.available() && Serial.read() == '?') {
-            Serial.printf("fps x10=%u draw=%uus heap=%u transform=%s raster=%s\n",
+            Serial.printf("fps x10=%u draw=%uus heap=%u transform=%s raster=%s rays=%s samples=%d peak=%uus shader=%s sky=%s trim=%u\n",
                 unsigned(frames*10000/(now-statTime)), unsigned(renderUs/frames),
                 unsigned(ESP.getFreeHeap()), rush::race.transformOK ? "S3" : "C++",
-                rush::race.asmOK ? "S3" : "C++");
+                rush::race.asmOK ? "S3" : "C++",rush::rayAsmActive() ? "S3" : "C++",rush::raySamples,
+                unsigned(slowest),rush::shadeAsmActive()?"S3":"C++",rush::orbitAsmActive()?"S3":"C++",
+                unsigned(rush::trimEffects));
         }
-        frames = renderUs = 0;
+        frames = renderUs = slowest = 0;
         statTime = now;
     }
     delay(1);

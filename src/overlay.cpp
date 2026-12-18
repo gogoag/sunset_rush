@@ -1,4 +1,6 @@
-#include "draw.h"
+#include "view.h"
+#include "reflections.h"
+#include "orbit.h"
 #include <stdio.h>
 #include <math.h>
 
@@ -75,39 +77,57 @@ void logo(int x,int y,const char* s,int scale,bool warm) {
     }
 }
 void title() {
-    logo(27,6,"SUNSET",4,false);
-    logo(71,36,"RUSH",4,true);
+    logo(43,6,"SUNSET",4,false);
+    logo(87,36,"RUSH",4,true);
     for(int k=0;k<3;++k) {
-        int x=46+5*k;
+        int x=62+5*k;
         slashBox(x,42+k*6,25-5*k,4,k==0?snow:k==1?gold:pink);
     }
-    slashBox(63,116,114,16,ink);
-    if ((race.clock/500)&1) {
-        tri({73,120},{73,128},{78,124},gold);
-        tri({167,120},{167,128},{162,124},gold);
-    }
-    center(121,"ENTER TO RACE",snow);
+    slashBox(11,117,85,15,ink);
+    slashBox(15,119,18,11,aqua);
+    text(21,121,"C",ink);text(39,121,"GARAGE",snow);
+    slashBox(117,117,112,15,ink);
+    slashBox(122,119,42,11,gold);
+    text(128,121,"ENTER",ink);text(171,121,"RACE",snow);
+    if ((race.clock/450)&1) tri({209,120},{209,130},{216,125},gold);
 }
-void map() {
+void map(bool preview=false) {
     static P dots[count];
-    static bool ready=false;
-    if (!ready) {
+    static int cached=-1;
+    const int index=settings.course+(preview?courses:0);
+    if (cached!=index) {
         float x0=0,z0=0,x1=0,z1=0;
         for (auto& v:track) {
             x0=fminf(x0,v.x); x1=fmaxf(x1,v.x);
             z0=fminf(z0,v.z); z1=fmaxf(z1,v.z);
         }
-        float k=fminf(40/(x1-x0),28/(z1-z0));
-        for (int i=0;i<count;++i)
-            dots[i]={215+int((track[i].x-(x1+x0)/2)*k),112-int((track[i].z-(z1+z0)/2)*k)};
-        ready=true;
+        const bool horizontal=settings.course==orbitCourse;
+        const float w=horizontal?z1-z0:x1-x0,h=horizontal?x1-x0:z1-z0;
+        float k=preview?fminf(64/w,32/h):fminf(40/w,28/h);
+        for (int i=0;i<count;++i) {
+            float x=track[i].x-(x1+x0)/2,z=track[i].z-(z1+z0)/2;
+            dots[i]={(preview?189:215)+int((horizontal?z:x)*k),
+                     (preview?24:112)-int((horizontal?-x:z)*k)};
+        }
+        cached=index;
     }
     for(int i=0;i<count;i+=2) {
         P a=dots[i], b=dots[wrap(i+2)];
         box(a.x-1,a.y-1,3,3,ink);
         line(a,b,ink);
     }
-    for(int i=0;i<count;i+=2) line(dots[i],dots[wrap(i+2)],snow);
+    for(int i=0;i<count;i+=2) line(dots[i],dots[wrap(i+2)],preview?aqua:snow);
+    if(settings.course==orbitCourse) {
+        for (const auto& pad:orbitPads) {
+            P p=dots[pad.start+1];
+            box(p.x-1,p.y-1,3,3,rgb(0x0a769e));
+            dot(p.x,p.y,aqua);
+        }
+    }
+    if(preview) {
+        P p=dots[0]; box(p.x-2,p.y-2,5,5,pink); dot(p.x,p.y,snow);
+        return;
+    }
     for (auto& ai:race.ai) {
         P p=dots[wrap(int(ai.dist/segment))];
         box(p.x-1,p.y-1,3,3,gold);
@@ -115,6 +135,51 @@ void map() {
     P me=dots[wrap(int(race.dist/segment))];
     box(me.x-3,me.y-3,7,7,ink); box(me.x-2,me.y-2,5,5,pink);
     dot(me.x,me.y,0xffff);
+}
+
+void garage() {
+    constexpr Color deep=rgb(0x100e2b), panel=rgb(0x2a204a), muted=rgb(0xb7b7ff);
+    constexpr const char* labels[]={"TRACK","DETAIL","PAINT","STATS"};
+    constexpr const char* quality[]={"LITE","HIGH","RAY FX","SHADER"};
+    static_assert(sizeof(quality)/sizeof(*quality)==qualityCount);
+    constexpr const char* names[]={"EMBER","LAGOON","MANGO","ORCHID","LIME","FROST"};
+    constexpr Color colors[]={pink,aqua,gold,rgb(0xe370ff),rgb(0xa8ff38),snow};
+    const char* values[]={courseName(settings.course),quality[settings.quality],
+                          names[settings.paint],settings.telemetry?"ON":"OFF"};
+    box(4,4,133,107,deep);
+    box(4,4,133,2,pink);
+    text(11,10,"GARAGE",snow,2,true);
+    for(int i=0;i<3;++i) slashBox(103+i*9,10,8,13,i==0?pink:i==1?gold:aqua);
+    for(int i=0;i<4;++i) {
+        int y=29+i*16;
+        bool hot=i==selection;
+        Color fg=hot?deep:snow;
+        box(7,y,127,14,hot?aqua:panel);
+        text(10,y+4,labels[i],hot?deep:muted);
+        if(hot) {
+            tri({49,y+3},{49,y+11},{45,y+7},deep);
+            tri({128,y+3},{128,y+11},{132,y+7},deep);
+        }
+        text(53,y+4,values[i],fg);
+        if(i==2) {
+            slashBox(102,y+2,21,10,deep);
+            slashBox(104,y+3,17,8,colors[settings.paint]);
+        }
+    }
+    text(11,98,"W/S ROW",muted);
+    text(67,98,"A/D SELECT",gold);
+    box(144,4,92,53,deep);
+    box(144,4,92,2,aqua);
+    map(true);
+    text(150,46,"BEST",gold);
+    char time[12];
+    if (race.best) clockText(time,race.best);
+    text(181,46,race.best?time:"--:--.--",snow);
+    box(0,117,240,18,deep);
+    text(8,123,"C BACK",muted);
+    text(64,123,"3 LAPS",aqua);
+    slashBox(116,119,120,14,gold);
+    text(128,123,canResume()?"ENTER  RESUME":"ENTER  NEW RACE",deep);
 }
 void hud() {
     char buf[16];
@@ -135,6 +200,39 @@ void hud() {
         slashBox(4+i*5,125,5,6,i<race.charge*12?(race.boost?0xffff:aqua):rgb(0x483865));
     }
     map();
+    if(settings.course==orbitCourse && race.mode==Mode::Racing &&
+       race.lastPad<0 && race.elapsed<2750) {
+        slashBox(-4,90,75,12,ink);
+        text(4,92,"CYAN PADS",aqua);
+    }
+    if(race.padMs>0) {
+        slashBox(-4,89,75,14,ink);
+        text(5,91,"PAD BOOST",aqua);
+        box(4,100,60,2,rgb(0x305376));
+        box(4,100,(race.padMs*60+padDuration-1)/padDuration,2,aqua);
+    }
+    if (race.mode==Mode::Racing) {
+        // Cars at the rear quarter leave the chase camera before their
+        // front wheels have cleared us. Mark that side until it is free.
+        for (const auto& ai:race.ai) {
+            float gap=ai.dist-race.dist;
+            gap-=roundf(gap/length)*length;
+            float side=ai.side-race.side;
+            if(gap>1.2f || gap< -4.5f || fabsf(side)>.73f || fabsf(side)<.31f) continue;
+            int x=side<0?3:236, dir=side<0?1:-1;
+            tri({x,77},{x+dir*8,69},{x+dir*8,85},ink);
+            tri({x+dir*2,77},{x+dir*7,72},{x+dir*7,82},fabsf(side)<.40f?pink:gold);
+        }
+    }
+    if (settings.telemetry) {
+        slashBox(94,0,86,13,ink);
+        unsigned tenth=((meanDrawUs+50)/100)%1000;
+        snprintf(buf,sizeof buf,"%02dFPS %2u.%uMS",displayFps%100,tenth/10,tenth%10);
+        text(100,3,buf,trimEffects?gold:aqua);
+        slashBox(196,13,48,11,ink);
+        snprintf(buf,sizeof buf,"%03d R",raySamples);
+        text(204,15,buf,aqua);
+    }
     if (race.muted) text(5,23,"MUTE",ink);
 }
 void results() {
@@ -153,11 +251,15 @@ void results() {
     text(60,79,"TOTAL",gold); clockText(time,race.elapsed); text(133,79,time,gold);
     text(60,91,race.record?"NEW BEST":"BEST",aqua);
     clockText(time,race.best); text(133,91,time,aqua);
-    center(109,"ENTER TO RETRY",snow);
+    center(109,"C GARAGE  ENTER RETRY",snow);
 }
 }
+#if !defined(ARDUINO) && !defined(RUSH_DESKTOP)
+void previewCaption(const char* label,Color color){center(3,label,color,2);}
+#endif
 void overlay() {
     if (race.mode==Mode::Title) {title();return;}
+    if (race.mode==Mode::Garage) {garage();return;}
     if (race.mode==Mode::Results) {results();return;}
     hud();
     if (race.mode==Mode::Paused) {
@@ -167,18 +269,20 @@ void overlay() {
         center(56,"A D   STEER",snow);
         center(68,"SPACE   BOOST",aqua);
         center(80,"R RESET   M MUTE",snow);
-        center(101,"P TO RESUME",gold);
+        center(91,"C GARAGE",aqua);
+        center(103,"P OR ENTER TO RESUME",gold);
     } else if (race.mode==Mode::Staging) {
         char num[2]={char('3'-race.timer/1000),0};
         slashBox(101,22,38,36,ink);
         center(26,num,gold,4);
-        slashBox(40,69,160,13,ink);
-        center(72,"W GAS  A D STEER  S BRAKE",snow);
+        slashBox(17,69,206,13,ink);
+        center(72,"W GAS  A/D TURN  S BRAKE  P PAUSE",snow);
     } else if (race.hit) banner("IMPACT",pink);
     else if (fabsf(race.side)>1.0f) banner("OFF ROAD",gold);
     else if (race.elapsed<900) banner("GO",aqua);
     else if (race.message) banner(race.lap==laps?"FINAL LAP":"LAP 2",gold);
+    else if (race.padMs) return;
     else if (race.boost) banner("BOOST",aqua);
-    else if (race.elapsed<3800) banner("SPACE TO BOOST",snow);
+    else if (race.elapsed<3800 && settings.course!=orbitCourse) banner("SPACE TO BOOST",snow);
 }
 }

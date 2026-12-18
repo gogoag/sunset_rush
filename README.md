@@ -1,71 +1,159 @@
-# Sunset Rush 3D
+# Sunset Rush
 
-Cardputer-Adv의 ESP32-S3용 1인 레이싱 게임입니다. 해질녘 해안 도로, 두 개의 현수교와 네온 터널로 이어지는 1.28km 코스를 세 바퀴 달립니다. 여섯 대 중 마지막 자리에서 출발해 앞차 다섯 대를 추월하세요.
+A 240×135 racing game for Cardputer-Adv and Windows featuring 6 cars racing over 3 laps. Each lap is 1.28 km long, with distinct curves and elevation profiles per track.
 
-![게임 코드에서 직접 생성한 PC 미리보기](build/SunsetRush.gif)
+## SUNSET COAST
 
-## PC에서 플레이하기
+From the title screen, press **C**, select **TRACK → SUNSET COAST** and **DETAIL → SHADER**, then press **Enter** to start. On the first corner, when the sun is on the right side of the screen, look at the road surface to the left of your car to see pale peach and golden hexagons and octagons. As the sun shifts to the left around the bend, the flare shifts across to the opposite side.
 
-[Windows 실행 파일](build/SunsetRush-PC.exe)을 열고 **Enter**를 누릅니다. 설치나 USB 연결은 필요 없습니다. PC판은 같은 게임 로직과 그래픽을 쓰며 렌더링은 C++로 실행됩니다. 소리는 기기판에서 재생됩니다.
+![Comparison of the same drive view with lens flare off (top) and on (bottom)](build/SunsetRush-v1.4-flare.gif)
 
-위 GIF는 PC 렌더러에서 찍은 15초짜리 자동 주행 영상입니다. 240×135 화면을 3배로 확대했고 출발 카운트다운을 줄였습니다. 터널을 빠져나오면 두 번째 다리로 장면이 한 번 건너뜁니다.
+The top half has lens flare disabled and the bottom half shows the actual SHADER output. Sunbeams and shadows are kept identical at the same moment, with the HUD hidden and playback slowed to half speed for comparison. The comparison toggle exists only in the PC preview tool.
 
-| 동작 | Cardputer-Adv | Windows |
+- Both the coastal and space tracks share the same [polygonal lens optics](src/optics.cpp). On the coast track, the base intensity factor is half that of the space track and the polygon centers are softer. Brightness updates dynamically based on the sun's on-screen position and occluded area.
+- Up to 5 flare ghosts appear on the coast track. It reuses the sunbeam occlusion measurements and draws only around each polygon, scaling down to 2 ghosts under heavy load. The effect turns off in tunnels or when the sun is fully occluded. It is not enabled in LITE, HIGH, or RAY FX modes.
+
+## SOLAR ORBIT
+
+![One lap on the space track](build/SunsetRush-v1.4-space.gif)
+
+From the title screen, select **C → TRACK → SOLAR ORBIT → Enter** to start (press **A** once from the default SUNSET COAST track). Setting **DETAIL** to **SHADER** displays the small sun and corona, hexagonal and octagonal lens flares, sunbeams, and vehicle shadows.
+
+- On this 1.28 km oval track, the first corner banks up to 35° and the second up to 45°. The car follows the road banking while the camera follows only a portion of the roll. With no painted lane markings, navigate using the orange and sky-blue guardrails.
+- Passing over **8 cyan arrow boost pads** triggers 1.25 seconds of automatic acceleration up to **328 km/h**. The first pad sits in the center about 70 m ahead of the starting line. There is no manual boost gauge on this track. Braking, leaving the track, or colliding ends the boost early. Pads reactivate on the next lap.
+- The space backdrop uses black pixels with sparse stars. Distant planets preserve their apparent size regardless of FOV, and parallax between the blue planet and the sun creates an eclipse and sunrise on every lap. The visible fraction of the sun is calculated per road and car position for shadows and highlights. The sun radius is 7 pixels.
+- Lens flare position, size, rotation, and flattening respond to the angle between the sun and screen center. Portions occluded by the road or starting gate are excluded from the intensity calculation. Planets do not abruptly zoom in during braking or boost.
+- The recording above shows the first lap hitting all 8 boost pads using only throttle and steering keys: 281 frames captured on PC every 60 ms of game time, with an actual lap time of 16.83 s.
+
+## Coastal Shadows
+
+![Comparison of palm tree and villa shadows cast onto the road during a coastal drive](build/SunsetRush-v1.4-shadows.gif)
+
+In **SUNSET COAST** with **SHADER** detail, long shadows stretch from the shoulder across the lanes. Drive past the palm trees on the right of the first corner and the villas on the left that follow. The recording above shows the same drive at half speed: shadows disabled on top, actual SHADER output on the bottom. The comparison toggle is only available in the PC preview tool.
+
+## Running the Game
+
+- **Cardputer-Adv**: Copy [SunsetRush-v1.4-SD.bin](build/SunsetRush-v1.4-SD.bin) onto a microSD card and select it from a launcher that supports ESP32-S3 apps. It includes both graphics and sound. Depending on your launcher, this may replace the device's currently flashed app. This file is an app partition binary only—it does not include a bootloader or partition table, so do not flash it directly to address `0x0`.
+- **Windows**: Run [SunsetRush-v1.4-PC.exe](build/SunsetRush-v1.4-PC.exe). Gameplay and audio pause when the window loses focus. It shares the same game logic as the device build and uses the C++ rendering path.
+- [Four-track gameplay preview](build/SunsetRush-v1.4.gif) is an ~26-second GIF generated on PC by feeding key inputs into the game code, skipping the countdown and parts of the drive with each pixel scaled 2×. In the [optics preview](build/SunsetRush-v1.4-optics.gif), the first two panels capture the same drive timestamps on the coast and harbor tracks, and the last panel zooms 2× further into the harbor car's exhaust pipes. The HUD is hidden so the effects stand out clearly. GIF playback speed does not reflect real-hardware FPS.
+
+## Viewing Lighting, Shadows, and Refraction Effects
+
+Press **C** on the title screen and set **DETAIL** to **SHADER**. Use **W/S** to move between options and **A/D** to change values. Press **Enter** to apply and start, or **C** again to cancel.
+
+- **SUNSET COAST** [shadows](src/shadows.cpp) project simplified silhouettes of palm trunks and fronds, villa walls and roofs, and the lighthouse along the same sun direction onto each road segment's triangles. The sun azimuth follows the track heading, shared across the sun sprite, road specular glint, and shadow projection. Shadows extend across the lanes and shoulders and are not projected inside tunnels.
+- **SUNSET COAST** [low sunbeams](src/optics.cpp) cast long shafts of light across the dusk road. The drawn sun is sampled across left, center, and right regions to measure occlusion. When palm trees or bridges block the sun, rays in that direction dim, and sunbeams vanish inside tunnels.
+- **NEON HARBOR** [lens raindrops](src/optics.cpp) read neighboring pixels from the live scene to subtly refract glass-tower neon and streetlights. Drops cluster near the edges and slide down with distance traveled and elapsed time. Lens drops pause inside tunnels.
+- **All tracks** render [exhaust heat haze](src/optics.cpp) tracking the screen positions of both exhaust tips. The refraction is most visible over lane markings and taillight reflections, intensifying at high speed or under boost and subsiding while braking.
+
+Shadows and optical effects are C++ software shaders that process only targeted screen regions. To keep overlapping shadows from darkening excessively, a 4,320-byte 1-bit-per-pixel mask buffer is used without copying the entire frame. The HUD is drawn after post-processing, and pausing the game freezes raindrops and heat haze in place.
+
+During a race, press **P → C** to open the garage. Changing only **DETAIL** and pressing **Enter** resumes from the same spot; changing **TRACK** and confirming starts a new race.
+
+![Side-by-side comparison of shadows off and on at the same coastal viewpoint and detail level](build/SunsetRush-v1.4-compare.gif)
+
+| Track | Additional Scenery in SHADER Mode |
+| --- | --- |
+| SUNSET COAST | Sandy beach with breaking waves, parasols, lighthouse and villas, palm trees, and rock cliffs framing the tunnel |
+| NEON HARBOR | Glass towers and arcades, wet sidewalks, lights reflected on water, gantry cranes and containers, overhead tunnel walkways |
+| ALPINE PASS | Snow-laden firs and chalets, lakeside, rocky slopes, and snow-marker poles |
+| SOLAR ORBIT | Pitch-black space, crescent-lit planet atmosphere and ringed planet, solar eclipse, sunbeams, and aperture-shaped lens flares |
+
+## Controls & Saving
+
+| Action | Cardputer-Adv | Windows |
 | --- | --- | --- |
-| 출발, 완주 후 재도전 | Enter | Enter |
-| 가속 | W 또는 `;` | W 또는 ↑ |
-| 브레이크 | S 또는 `.` | S 또는 ↓ |
-| 왼쪽, 오른쪽 | A, D 또는 `,`, `/` | A, D 또는 ←, → |
-| 부스트 | 가속 중 Space | 가속 중 Space |
-| 정지, 계속 | P | P |
-| 즉시 재시작 | R | R |
-| 음소거 | M | 기본 무음 |
-| 창 닫기 | 해당 없음 | Esc |
+| Start, apply | Enter | Enter |
+| Accelerate, brake | W, S or `;`, `.` | W, S or ↑, ↓ |
+| Steer | A, D or `,`, `/` | A, D or ←, → |
+| Boost | Space while accelerating | Space while accelerating |
+| Pause, resume | P to pause; P or Enter to resume | Same |
+| Garage | C on title, pause, or results screen | Same |
+| Restart current track | R | R |
+| Mute | M | M |
+| Quit | Launcher-dependent | Esc |
 
-- 출발 신호 전에 가속을 눌러 둬도 됩니다. 코너에서는 짧게 여러 번 조향하고 급커브가 보이면 가속을 늦추세요.
-- 속도계 아래의 청록색 막대가 부스트 잔량입니다. 도로 위에서 Space를 놓으면 회복합니다. 갓길에 나가거나 앞차를 뒤에서 들이받으면 속도가 떨어집니다.
-- 미니맵에서 빨간 점이 내 차입니다. 결승 화면은 순위와 각 랩 시간, 총 시간, 실행 중 최고 기록을 보여줍니다. 종료하면 기록이 초기화됩니다.
+Releasing the boost key while driving on paved road recharges the boost gauge. Yellow and red triangles along the screen edges indicate nearby cars in your blind spots. Pausing freezes race time, AI cars, boost, and collision effects together.
 
-## 렌더러
+**PAINT** supports six car body colors. Garage settings and per-track 3-lap best times are saved to NVS (`rushoptics`) on device or `%LOCALAPPDATA%\SunsetRushOptics.dat` on Windows. Existing detail, track, paint, stats settings, and best times from the 3-track Optics save format are imported automatically; saving again upgrades the file to the 4-track format, which older builds may not read. If no Optics save exists, compatible records from previous projects are imported with detail initialized to SHADER.
 
-- [transform_s3.S](src/transform_s3.S)에서 Xtensa LX7의 단정밀도 FPU와 하드웨어 루프로 도로 중심점과 횡방향 벡터를 카메라 좌표로 변환합니다. 코스의 연결 지점은 연속된 두 묶음으로 처리합니다.
-- [scene.cpp](src/scene.cpp)는 도로의 종단 경사와 코너 안쪽으로 기울어지는 횡단 경사를 계산합니다. 카메라는 조향, 속도와 전방 곡률에 맞춰 차 뒤에서 회전합니다. 코스, 주탑, 케이블, 터널과 야자수가 차량과 같은 좌표계에서 움직입니다.
-- [car.cpp](src/car.cpp)는 단면을 연결한 차체와 팔각형 타이어, 유리창, 스포일러, 후미등을 원근 투영합니다. 19m 밖의 경쟁차는 단순화한 모델로 그립니다. 터널에 들어가면 차체의 색과 반사광도 바뀝니다.
-- [view.cpp](src/view.cpp)는 카메라 가까이 다가온 다각형을 투영 전에 자릅니다. 도로는 먼 구간부터 그려 별도 깊이 버퍼를 쓰지 않습니다. [horizon.cpp](src/horizon.cpp)에서는 하늘, 산맥, 해안과 수면의 움직임에 시차를 줍니다.
-- [raster.cpp](src/raster.cpp)가 삼각형을 정렬하고 변의 기울기를 계산합니다. [raster_s3.S](src/raster_s3.S)는 16.16 고정소수점으로 양쪽 변을 따라가며 가로 범위를 자르고 픽셀을 채웁니다. 16바이트 경계 안쪽은 `ee.vst.128.ip`로 RGB565 여덟 픽셀씩 씁니다. 가장자리는 16비트 단위로 씁니다.
-- [sunset_rush.ino](sunset_rush.ino)는 64,800바이트의 내부 DMA 프레임 버퍼를 할당합니다. 여유가 있으면 두 장을 번갈아 사용합니다. PSRAM을 요구하지 않습니다. 렌더링 목표는 30 FPS이며 주행 계산은 10ms 간격입니다.
-- 부팅 시 두 ASM 함수의 출력을 각각 C++ 기준값과 비교합니다. 불일치한 함수만 C++로 전환됩니다. USB 직렬 모니터를 115200으로 열고 `?`를 보내면 약 3초 이내에 두 렌더링 경로와 메모리, 최근 FPS의 10배 값, 평균 그리기 시간(μs)을 출력합니다. 평균 그리기 시간에는 LCD 전송 대기가 포함되지 않습니다.
+## Rendering & Performance
 
-## 소스 빌드
+| DETAIL | Behavior |
+| --- | --- |
+| LITE | Base polygons and backdrop |
+| HIGH | Weather, glow, tire particles, and glass specular highlights |
+| RAY FX | Adds road-surface reflections of streetlights, taillights, and tunnel lights to HIGH |
+| SHADER | Adds per-track 3D scenery, view-dependent glass reflections, road surface shading, sunbeams, polygonal lens flares, raindrops, and heat haze to RAY FX (default on first run) |
 
-Arduino ESP32 3.3.8, M5Cardputer 1.1.1, M5Unified 0.3.0, M5GFX 0.3.0을 사용했습니다. 보드는 M5Cardputer, Flash 8MB, 파티션 default_8MB, USB CDC On Boot Enabled입니다. PowerShell에서 이 폴더를 열어 실행합니다.
+- The [space backdrop](src/orbit_sky.cpp) embeds a 1024×256 8-bit color-indexed panorama split into 16×16 tiles in flash. The [asset data](src/orbit_assets.cpp) created by the [generator](tools/make_sky.cpp) also includes a 256-color palette and corona brightness table. Occlusion and glow are computed at runtime; no external image files or internet connection are required.
+- [Harbor towers and arcades](src/harbor.cpp) use distinct glass reflection techniques: towers project a virtual city behind the facade onto the glass plane, while arcades compute distance between virtual light rows on both sides of the glass and the camera. Window frames and floor mullions stay locked to building coordinates. Because the full surrounding scene is not re-rendered, individual cars and pedestrians are not mirror-reflected.
+- [Road reflections](src/reflections.cpp) approximate the road around each light source as a plane and compute a single ray-sphere intersection per sample, capped at 960 rays per frame. Steep slopes or occluded areas may exhibit minor reflection offsets.
+- The [software surface shader](src/surface.cpp) computes road coordinates per scanline and applies lighting, road grain, and tire marks to distance-indexed color tables. Road detection uses an RGB565 color mask—avoid colors reserved for the road surface when adding new backdrop materials.
+- On ESP32-S3, [Xtensa ASM](src/renderer_s3.S) accelerates coordinate transforms, triangle rasterization, ray intersection, road pixel shading, and space panorama rotation/sampling. Each path runs a self-test at startup and falls back to C++ if any check fails. Internal DMA buffers use 64,800 bytes per screen, double-buffering when free memory permits.
+- **STATS → ON** displays FPS, rolling ~1-second average draw time (ms), and current-frame ray count (`R`). Draw time measures scene and HUD rendering inside `gameDraw`, excluding input polling, physics, LCD transfer, and wait time. At 30 FPS, one frame budget is ~33.3 ms; `15.0 MS` means roughly 45% of that budget is spent drawing.
+- If SHADER average draw time exceeds 27 ms or FPS drops below 28 during a race, shadow draw distance scales down from ~55 m to 34 m, raindrop/sunbeam/lens-flare counts are reduced, and opponent heat haze plus some distant details are skipped (stats turn gold). Full detail restores when average draw time drops below 21.5 ms and FPS reaches 30 or higher. Sending `?` over USB serial at 115200 baud reports average and peak draw time, 10× FPS, free heap, ray count, ASM path status, and dynamic scaling state.
+- This build has been verified with PC rendering checks and ESP32-S3 compilation. Launcher compatibility, on-device ASM self-test results, LCD output, audio, and real-hardware FPS have not yet been tested on hardware.
+
+### Screen Coverage of Effects
+
+[Shadow verification](tools/shadow_check.cpp) compares frames with shadows off vs. on across 256 positions on the coast track. Shadows were visible at 165 of 256 positions at default settings, changing an average of ~679 pixels per frame across all 256 positions (~488 pixels under dynamic load reduction).
+
+In the [coastal flare-only verification](tools/optics_check.cpp), flare pixels appeared at 201 of 256 positions, with 0 changed pixels inside tunnels. Across all 256 positions, an average of ~395 pixels changed per frame (~177 pixels under load reduction).
+
+The table below shows the average number of changed pixels out of 32,400 across 256 positions per track when all optical effects are enabled together. The coast track varies more widely due to shifting sun position and road reflection angles. These numbers reflect visual coverage, not operation count or CPU utilization.
+
+| Track | Default Effects | Reduced Detail Under High Load |
+| --- | ---: | ---: |
+| SUNSET COAST | 8,757 px | 6,564 px |
+| NEON HARBOR | 738 px | 462 px |
+| ALPINE PASS | 297 px | 232 px |
+| SOLAR ORBIT | 1,063 px | 837 px |
+
+To benchmark on PC, omit `-ftrapv` from the compile flags below and run `optics_check`. The reported `off/on` values are median scene-only render times (µs). Because on-device `MS` is an average that includes the HUD, compare hardware performance directly on the same track and detail setting.
+
+## Source Layout
+
+Game code lives in `src`, while PC execution, preview generation, and verification tools live in `tools`. Only the single app `.bin` file is needed on the SD card.
+
+| Area | Files |
+| --- | --- |
+| Draw order & camera | [scene.cpp](src/scene.cpp) assembles the scene; [view.cpp](src/view.cpp) handles coordinate transforms and triangle rasterization. |
+| Sunbeams, flares, raindrops, exhaust haze | Handled in [optics.cpp](src/optics.cpp). Coastal and space flare colors, sizes, and intensities are tuned in `lensFlare`. |
+| Road surface & reflections | [surface.cpp](src/surface.cpp) handles road materials and pixel shading; [reflections.cpp](src/reflections.cpp) handles light sources and ray intersections. |
+| Backdrop & roadside scenery | [horizon.cpp](src/horizon.cpp) draws distant terrain for ground tracks. [coast.cpp](src/coast.cpp), [harbor.cpp](src/harbor.cpp), and [alpine.cpp](src/alpine.cpp) draw per-track roadside scenery. |
+| Space track | [orbit.cpp](src/orbit.cpp) holds the course, boost pads, and track logic; [orbit_sky.cpp](src/orbit_sky.cpp) renders the sky backdrop. Palette, planet panorama, and corona data are defined once in [orbit_assets.cpp](src/orbit_assets.cpp). |
+| ESP32-S3 acceleration | Five assembly routines live in [renderer_s3.S](src/renderer_s3.S), each in its own section with an independent startup self-test. |
+| Automated checks | [race_check.cpp](tools/race_check.cpp) tests collisions and pause; [renderer_check.cpp](tools/renderer_check.cpp) tests rays and surface shading; [optics_check.cpp](tools/optics_check.cpp) tests glass reflections and optical effects. |
+
+## Building & Verification
+
+Run from PowerShell inside `sunset_rush`. The firmware build uses Arduino CLI, Arduino-ESP32 3.3.8, M5Cardputer 1.1.1, M5Unified 0.3.0, and M5GFX 0.3.0 with board configuration `esp32:esp32:m5stack_cardputer:FlashSize=8M,PartitionScheme=default_8MB,CDCOnBoot=cdc`. Pass `-Cli` and `-Libraries` if installed in custom locations. The build script verifies ASM linkage and copies the SD app binary without flashing the device.
 
 ```powershell
-# 의존성이 준비된 경우
 .\tools\build.ps1
-# 라이브러리가 별도 디렉터리에 있는 경우
-.\tools\build.ps1 -Libraries 'C:\path\to\libraries'
-```
-
-스크립트는 속도 최적화 `-O2`로 컴파일한 뒤 맵 파일에 두 ASM 함수가 링크됐는지 검사해 SD용 앱을 만듭니다. 직접 설치할 라이브러리가 필요하면 Arduino CLI에서 다음 명령을 사용할 수 있습니다.
-
-```powershell
-$index = 'https://espressif.github.io/arduino-esp32/package_esp32_index.json'
-arduino-cli core update-index --additional-urls $index
-arduino-cli core install esp32:esp32@3.3.8 --additional-urls $index
-arduino-cli lib install --no-deps M5Cardputer@1.1.1 M5Unified@0.3.0 M5GFX@0.3.0
-```
-
-### Windows 빌드와 테스트
-
-MinGW-w64 g++ 13.3, C++17 기준입니다. `play.ps1`은 `-BuildOnly`를 생략하면 빌드 후 게임 창을 엽니다.
-
-```powershell
 .\tools\play.ps1 -BuildOnly
-g++ -std=c++17 -O2 -Wall -Wextra -Werror -ftrapv tools/check.cpp src/*.cpp -o build/check.exe
-.\build\check.exe
-g++ -std=c++17 -O2 tools/preview.cpp src/*.cpp -o build/preview.exe
-.\build\preview.exe build/SunsetRush.gif
 ```
 
-자동 테스트는 키 입력으로 가속, 조향, 제동, 부스트, 정지, 충돌, 음소거, 재시작과 세 차례의 완주를 확인합니다. 256개 구간의 도로 양 끝, 근접 추월, 랩 경계에서 시점을 바꿨다가 되돌려 같은 화면이 재현되는지도 검사합니다. 각 프레임을 그린 뒤 버퍼 앞뒤의 보호 영역과 미갱신 픽셀을 확인합니다. 테스트 기록은 시뮬레이션 시간이며 보드 성능을 나타내지 않습니다.
+The PC build and checks below require MinGW-w64 `g++` with C++17 support. Automated tests do not touch user save files or audio devices.
+
+```powershell
+New-Item -ItemType Directory -Path build -Force | Out-Null
+foreach ($test in 'check','race_check','renderer_check','optics_check','shadow_check','orbit_check') {
+    g++ -std=c++17 -O2 -Wall -Wextra -Werror -ftrapv "tools/$test.cpp" src/*.cpp -o "build/$test.exe"
+    if ($LASTEXITCODE) { throw "$test compile failed" }
+    & ".\build\$test.exe"
+    if ($LASTEXITCODE) { throw "$test failed" }
+}
+g++ -std=c++17 -O2 -DRUSH_DESKTOP tools/profile_check.cpp src/settings.cpp -o build/profile_check.exe
+.\build\profile_check.exe
+g++ -std=c++17 -O2 tools/preview.cpp src/*.cpp -o build/preview.exe
+.\build\preview.exe build/SunsetRush-v1.4.gif build/SunsetRush-v1.4-compare.gif build/SunsetRush-v1.4-optics.gif build/SunsetRush-v1.4-shadows.gif build/SunsetRush-v1.4-space.gif build/SunsetRush-v1.4-flare.gif
+```
+
+When modifying the space backdrop, edit the [generator](tools/make_sky.cpp) and [layout constants](src/orbit.h), regenerate the embedded assets with the commands below, and rebuild both PC and device targets. The generated `orbit_assets.cpp` is compiled directly and not read at runtime.
+
+```powershell
+g++ -std=c++17 -O2 tools/make_sky.cpp -o build/make_sky.exe
+.\build\make_sky.exe src/orbit_assets.cpp
+```

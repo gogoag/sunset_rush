@@ -6,6 +6,8 @@
 #include <chrono>
 #include <cstdint>
 #include "../src/game.h"
+#include "../src/race.h"
+#include "../src/sound.h"
 
 namespace {
 constexpr int width = 240, height = 135;
@@ -20,7 +22,7 @@ Binding bindings[] = {
     {'A', KeyLeft}, {VK_LEFT, KeyLeft}, {'D', KeyRight}, {VK_RIGHT, KeyRight},
     {'W', KeyGas}, {VK_UP, KeyGas}, {'S', KeyBrake}, {VK_DOWN, KeyBrake},
     {VK_SPACE, KeyBoost}, {VK_RETURN, KeyStart}, {'P', KeyPause},
-    {'M', KeyMute}, {'R', KeyReset}
+    {'M', KeyMute}, {'R', KeyReset}, {'C', KeyGarage}
 };
 
 uint16_t readKeys() {
@@ -83,6 +85,11 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM key, LPARAM data) 
         return 0;
     case WM_KILLFOCUS:
         for (auto& b : bindings) b.held = b.pressed = false;
+        soundUpdate(rush::race.clock,0,false,true);
+        return 0;
+    case WM_SETFOCUS:
+        soundUpdate(rush::race.clock,rush::race.speed/79.f,
+                    rush::race.mode==rush::Mode::Racing,rush::race.muted);
         return 0;
     case WM_PAINT: {
         PAINTSTRUCT ps{};
@@ -106,7 +113,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show) {
     wc.lpfnWndProc = windowProc;
     wc.hInstance = instance;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wc.lpszClassName = L"SunsetRush";
+    wc.lpszClassName = L"SunsetRushFX";
     if (!RegisterClassW(&wc)) return 1;
     const RECT r = windowRect(4);
     HWND window = CreateWindowW(wc.lpszClassName, L"Sunset Rush", WS_OVERLAPPEDWINDOW,
@@ -121,6 +128,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show) {
     constexpr auto period = nanoseconds(1000000000 / 30);
     auto last = steady_clock::now();
     auto next = last + period;
+    int frames=0, measured=0;
+    unsigned draw=0,peak=0;
     for (;;) {
         MSG msg{};
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -145,7 +154,20 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show) {
         next += period;
         if (next <= now) next = now + period;
         gameTick(static_cast<uint32_t>(std::min(elapsed, milliseconds(100)).count()), readKeys());
+        const auto renderStart=steady_clock::now();
         gameDraw();
+        unsigned cost=unsigned(duration_cast<microseconds>(steady_clock::now()-renderStart).count());
+        draw+=cost;
+        peak=std::max(peak,cost);
+        ++frames;
+        measured+=int(elapsed.count());
+        if (measured>=1000) {
+            rush::displayFps=(frames*1000+measured/2)/measured;
+            rush::meanDrawUs=draw/unsigned(frames);
+            rush::peakDrawUs=peak;
+            peak=draw=0;
+            frames=measured=0;
+        }
         InvalidateRect(window, nullptr, FALSE);
         UpdateWindow(window);
     }

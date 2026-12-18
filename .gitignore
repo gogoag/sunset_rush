@@ -1,7 +1,11 @@
 /build/*
-!/build/SunsetRush-Cardputer-Adv-SD.bin
-!/build/SunsetRush-PC.exe
-!/build/SunsetRush.gif
-!/build/SunsetRush-Cardputer-Adv.jpg
+!/build/SunsetRush-v1.4-SD.bin
+!/build/SunsetRush-v1.4-PC.exe
+!/build/SunsetRush-v1.4.gif
+!/build/SunsetRush-v1.4-compare.gif
+!/build/SunsetRush-v1.4-optics.gif
+!/build/SunsetRush-v1.4-shadows.gif
+!/build/SunsetRush-v1.4-space.gif
+!/build/SunsetRush-v1.4-flare.gif
 .DS_Store
 Thumbs.db

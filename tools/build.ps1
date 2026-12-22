@@ -22,6 +22,6 @@ foreach ($symbol in 'rush_draw_rows','rush_transform_rows','rush_trace_rays','ru
         throw "Expected linked function missing from the ELF map: $symbol"
     }
 }
-$app = Join-Path $build 'SunsetRush-v1.4-SD.bin'
+$app = Join-Path $build 'SunsetRush-v1.4.1-SD.bin'
 Copy-Item -LiteralPath (Join-Path $out 'sunset_rush.ino.bin') -Destination $app
 Get-FileHash -Algorithm SHA256 -LiteralPath $app

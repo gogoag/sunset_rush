@@ -86,6 +86,48 @@ void glassFacade() {
     std::printf("Glass checks passed. After alignment: %d changed, %d fixed.\n",changed,fixed);
 }
 
+// Project a single lamp at the centre and at clipped viewport edges.
+// Preserve a non-road pixel and blend only after the road material changes.
+void bumperGlints() {
+    pixels=image;
+    view={128,120,49};
+    constexpr Color grain=rgb(0x405678);
+    for(int course:{0,2}) for(int quality:{RayFX,Shader}) {
+        settings.course=course;
+        settings.quality=quality;
+        const Color road=pavement(false,0,0);
+        const Color base=quality==Shader?grain:road;
+        for(P p:{P{120,104},P{0,104},P{239,134}}) {
+            const int center=p.y*width+p.x;
+            const float x=(p.x-view.cx)*5.f/view.lens,y=(p.y-view.cy)*5.f/view.lens;
+            std::fill_n(image,size,road);
+            image[center]=snow;
+            beginLights();
+            const Color tint=rgb(0xff3951);
+            lamp({x,y-.32f,5},{x,y-.16f,5},{0,-1,0},.125f,tint,Reflection::Glint);
+            reflectRoad();
+            assert(raySamples>0 && std::count(image,image+size,road)==size-1);
+            std::replace(image,image+size,road,base);
+            applyGlints();
+            assert(image[center]==snow);
+            int changed=0;
+            for(int i=0;i<size;++i) if(i!=center && image[i]!=base) {
+                assert(abs(i%width-p.x)<=3 && abs(i/width-p.y)<=1);
+                assert(image[i]==blend565(base,tint,1) || image[i]==blend565(base,tint,2) ||
+                       image[i]==blend565(base,tint,3));
+                ++changed;
+            }
+            assert(changed>0 && changed<=20);
+            beginLights();
+            std::fill_n(image,size,base);
+            applyGlints();
+            assert(std::count(image,image+size,base)==size);
+            checkGuard();
+        }
+    }
+    std::puts("Bumper glints passed: road mask, intensity, clipping and frame reset.");
+}
+
 double render(SceneOptions options,uint16_t background=0) {
     std::fill_n(image,size,background);
     const auto start=std::chrono::steady_clock::now();
@@ -264,6 +306,7 @@ int sweep(bool trimmed) {
 int main() {
     std::fill_n(storage,guard+size+guard,marker);
     glassFacade();
+    bumperGlints();
     for(int c=0;c<courses;++c) {
         gameBegin(image);
         tap(KeyGarage);

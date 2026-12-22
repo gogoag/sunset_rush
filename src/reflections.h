@@ -24,8 +24,10 @@ const uint8_t* pavingMask();
 extern int raySamples;
 void beginLights();
 // An emitter in camera space, with the local tangent plane of the road.
-void lamp(V source,V road,V normal,float radius,Color color);
+enum class Reflection : uint8_t { Streak, Glint };
+void lamp(V source,V road,V normal,float radius,Color color,Reflection type=Reflection::Streak);
 void reflectRoad();
+void applyGlints();
 Color pavement(bool dark,int distance,int alternate);
 Color wear(bool dark,bool alternate);
 Color shoulder(bool dark);

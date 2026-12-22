@@ -164,11 +164,15 @@ Frame chassis(float d,float side,bool player) {
 }
 void taillights(const Frame& f,bool player) {
     if(settings.quality<RayFX || f.pos.z>44) return;
+    // On the coast and mountain, keep only a faint pool at the bumper.
+    // The actual LEDs and exhaust are drawn separately on the car.
+    const bool faint=settings.course==0 || settings.course==2;
+    const bool jet=player && race.boost;
+    const float radius=jet?.32f:player && race.brake?.38f:.27f;
     for(int j=-1;j<=1;j+=2) {
-        V spot=f.at(.62f*j,.56f,-1.95f);
-        bool jet=player && race.boost;
-        lamp(spot,f.pos,f.up,jet?.32f:player && race.brake?.38f:.27f,
-             jet?rgb(0x41eaff):rgb(0xff3951));
+        V spot=f.at(.62f*j,faint?.16f:.56f,-1.95f);
+        lamp(spot,f.pos,f.up,faint?radius*.46f:radius,
+             jet?rgb(0x41eaff):rgb(0xff3951),faint?Reflection::Glint:Reflection::Streak);
     }
 }
 
@@ -663,6 +667,7 @@ void scene(SceneOptions options) {
     reflectRoad();
     if(shade && space) shadeOrbit(road,used,base);
     else if(shade) shadeRoad();
+    applyGlints();
     if(cast) applyShadows(strength);
     weather();
     const bool inside=tunnel(wrap(int(floorf(race.dist/segment))));

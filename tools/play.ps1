@@ -3,7 +3,7 @@ param([switch]$BuildOnly)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $project 'build'
-$exe = Join-Path $build 'SunsetRush-v1.4-PC.exe'
+$exe = Join-Path $build 'SunsetRush-v1.4.1-PC.exe'
 $player = Join-Path $PSScriptRoot 'play_win.cpp'
 [string[]]$sources = Get-ChildItem -LiteralPath (Join-Path $project 'src') -File -Filter '*.cpp' |
     Select-Object -ExpandProperty FullName

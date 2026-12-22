@@ -2,11 +2,13 @@
 
 A 240×135 racing game for Cardputer-Adv and Windows featuring 6 cars racing over 3 laps. Each lap is 1.28 km long, with distinct curves and elevation profiles per track.
 
+> **v1.4.1:** Removed road-surface reflections on **SUNSET COAST** and **ALPINE PASS**.
+
 ## SUNSET COAST
 
 From the title screen, press **C**, select **TRACK → SUNSET COAST** and **DETAIL → SHADER**, then press **Enter** to start. On the first corner, when the sun is on the right side of the screen, look at the road surface to the left of your car to see pale peach and golden hexagons and octagons. As the sun shifts to the left around the bend, the flare shifts across to the opposite side.
 
-![Comparison of the same drive view with lens flare off (top) and on (bottom)](build/SunsetRush-v1.4-flare.gif)
+![Comparison of the same drive view with lens flare off (top) and on (bottom)](build/SunsetRush-v1.4.1-flare.gif)
 
 The top half has lens flare disabled and the bottom half shows the actual SHADER output. Sunbeams and shadows are kept identical at the same moment, with the HUD hidden and playback slowed to half speed for comparison. The comparison toggle exists only in the PC preview tool.
 
@@ -15,7 +17,7 @@ The top half has lens flare disabled and the bottom half shows the actual SHADER
 
 ## SOLAR ORBIT
 
-![One lap on the space track](build/SunsetRush-v1.4-space.gif)
+![One lap on the space track](build/SunsetRush-v1.4.1-space.gif)
 
 From the title screen, select **C → TRACK → SOLAR ORBIT → Enter** to start (press **A** once from the default SUNSET COAST track). Setting **DETAIL** to **SHADER** displays the small sun and corona, hexagonal and octagonal lens flares, sunbeams, and vehicle shadows.
 
@@ -27,15 +29,15 @@ From the title screen, select **C → TRACK → SOLAR ORBIT → Enter** to start
 
 ## Coastal Shadows
 
-![Comparison of palm tree and villa shadows cast onto the road during a coastal drive](build/SunsetRush-v1.4-shadows.gif)
+![Comparison of palm tree and villa shadows cast onto the road during a coastal drive](build/SunsetRush-v1.4.1-shadows.gif)
 
 In **SUNSET COAST** with **SHADER** detail, long shadows stretch from the shoulder across the lanes. Drive past the palm trees on the right of the first corner and the villas on the left that follow. The recording above shows the same drive at half speed: shadows disabled on top, actual SHADER output on the bottom. The comparison toggle is only available in the PC preview tool.
 
 ## Running the Game
 
-- **Cardputer-Adv**: Copy [SunsetRush-v1.4-SD.bin](build/SunsetRush-v1.4-SD.bin) onto a microSD card and select it from a launcher that supports ESP32-S3 apps. It includes both graphics and sound. Depending on your launcher, this may replace the device's currently flashed app. This file is an app partition binary only—it does not include a bootloader or partition table, so do not flash it directly to address `0x0`.
-- **Windows**: Run [SunsetRush-v1.4-PC.exe](build/SunsetRush-v1.4-PC.exe). Gameplay and audio pause when the window loses focus. It shares the same game logic as the device build and uses the C++ rendering path.
-- [Four-track gameplay preview](build/SunsetRush-v1.4.gif) is an ~26-second GIF generated on PC by feeding key inputs into the game code, skipping the countdown and parts of the drive with each pixel scaled 2×. In the [optics preview](build/SunsetRush-v1.4-optics.gif), the first two panels capture the same drive timestamps on the coast and harbor tracks, and the last panel zooms 2× further into the harbor car's exhaust pipes. The HUD is hidden so the effects stand out clearly. GIF playback speed does not reflect real-hardware FPS.
+- **Cardputer-Adv**: Copy [SunsetRush-v1.4.1-SD.bin](build/SunsetRush-v1.4.1-SD.bin) onto a microSD card and select it from a launcher that supports ESP32-S3 apps. It includes both graphics and sound. Depending on your launcher, this may replace the device's currently flashed app. This file is an app partition binary only—it does not include a bootloader or partition table, so do not flash it directly to address `0x0`.
+- **Windows**: Run [SunsetRush-v1.4.1-PC.exe](build/SunsetRush-v1.4.1-PC.exe). Gameplay and audio pause when the window loses focus. It shares the same game logic as the device build and uses the C++ rendering path.
+- [Four-track gameplay preview](build/SunsetRush-v1.4.1.gif) is an ~26-second GIF generated on PC by feeding key inputs into the game code, skipping the countdown and parts of the drive with each pixel scaled 2×. In the [optics preview](build/SunsetRush-v1.4.1-optics.gif), the first two panels capture the same drive timestamps on the coast and harbor tracks, and the last panel zooms 2× further into the harbor car's exhaust pipes. The HUD is hidden so the effects stand out clearly. GIF playback speed does not reflect real-hardware FPS.
 
 ## Viewing Lighting, Shadows, and Refraction Effects
 
@@ -50,7 +52,7 @@ Shadows and optical effects are C++ software shaders that process only targeted 
 
 During a race, press **P → C** to open the garage. Changing only **DETAIL** and pressing **Enter** resumes from the same spot; changing **TRACK** and confirming starts a new race.
 
-![Side-by-side comparison of shadows off and on at the same coastal viewpoint and detail level](build/SunsetRush-v1.4-compare.gif)
+![Side-by-side comparison of shadows off and on at the same coastal viewpoint and detail level](build/SunsetRush-v1.4.1-compare.gif)
 
 | Track | Additional Scenery in SHADER Mode |
 | --- | --- |
@@ -148,7 +150,7 @@ foreach ($test in 'check','race_check','renderer_check','optics_check','shadow_c
 g++ -std=c++17 -O2 -DRUSH_DESKTOP tools/profile_check.cpp src/settings.cpp -o build/profile_check.exe
 .\build\profile_check.exe
 g++ -std=c++17 -O2 tools/preview.cpp src/*.cpp -o build/preview.exe
-.\build\preview.exe build/SunsetRush-v1.4.gif build/SunsetRush-v1.4-compare.gif build/SunsetRush-v1.4-optics.gif build/SunsetRush-v1.4-shadows.gif build/SunsetRush-v1.4-space.gif build/SunsetRush-v1.4-flare.gif
+.\build\preview.exe build/SunsetRush-v1.4.1.gif build/SunsetRush-v1.4.1-compare.gif build/SunsetRush-v1.4.1-optics.gif build/SunsetRush-v1.4.1-shadows.gif build/SunsetRush-v1.4.1-space.gif build/SunsetRush-v1.4.1-flare.gif
 ```
 
 When modifying the space backdrop, edit the [generator](tools/make_sky.cpp) and [layout constants](src/orbit.h), regenerate the embedded assets with the commands below, and rebuild both PC and device targets. The generated `orbit_assets.cpp` is compiled directly and not read at runtime.

@@ -143,9 +143,21 @@ struct Light {
     V normal;
     float plane;
     Color tint;
+    Reflection type;
 };
 Light lights[maxLamps];
 int head,total;
+
+// Material IDs live in the framebuffer until shadeRoad(). Record only
+// visible asphalt here so a weak reflection won't erase the grain below it.
+constexpr int glintRadius=3, glintWidth=2*glintRadius+1, maxGlints=2*(rivals+1);
+struct Glint {
+    int start;
+    Color tint;
+    uint8_t weight[3][glintWidth];
+};
+Glint glints[maxGlints];
+int glintCount;
 
 inline Color native(Color c) {
 #ifdef ARDUINO_ARCH_ESP32
@@ -167,9 +179,10 @@ void image(const Light& light) {
     if(mirrored.z<2.5f || h<=0 || light.plane>=-.08f) return;
     const P center=view.screen(mirrored);
     const float projected=sphere.radius*view.lens/mirrored.z;
-    const int r=int(limit(projected+.7f,1,10));
-    int stretch=settings.course==1 ? 3 : 2;
-    const int tail=stretch*r+2;
+    const bool glint=light.type==Reflection::Glint;
+    const int r=int(limit(projected+.7f,1,glint?glintRadius:10));
+    const int stretch=settings.course==1 ? 3 : 2;
+    const int tail=glint?1:stretch*r+2;
     if (center.x< -r || center.x>=width+r || center.y<24 || center.y>=height+tail) return;
     constexpr int capacity=21*3;
     static Ray rays[capacity];
@@ -197,6 +210,23 @@ void image(const Light& light) {
         const V v=rays[i].origin+rays[i].dir*hits[i].t-sphere.center;
         const float incidence=limit(-dot3(v,rays[i].dir)/sphere.radius,0,1);
         levels[columns[i]]+=3+int(incidence*5);
+    }
+    if(glint) {
+        if(glintCount>=maxGlints) return;
+        Glint& g=glints[glintCount++];
+        g={};
+        g.start=(center.y-1)*width+center.x-r;
+        g.tint=light.tint;
+        for(int j=0;j<3;++j) {
+            if(unsigned(center.y+j-1)>=height) continue;
+            for(int k=0;k<=2*r;++k) {
+                if(unsigned(center.x+k-r)>=width || !levels[k]) continue;
+                if(!activeMask().road(pixels[g.start+j*width+k])) continue;
+                // Three vertical samples, at most 24 units. Peak mix 3/32.
+                g.weight[j][k]=(levels[k]*(j==1?2:1)+8)>>4;
+            }
+        }
+        return;
     }
     const int shift=int(race.dist*4);
     for(int j=-tail;j<=tail+tail/2;++j) {
@@ -231,11 +261,11 @@ Color pavement(bool dark,int distance,int alternate) {
 }
 Color wear(bool dark,bool alternate){return dark?unlit[3]:treads[settings.course][alternate];}
 Color shoulder(bool dark){return dark?unlit[2]:edges[settings.course];}
-void beginLights() {head=total=raySamples=0;}
-void lamp(V source,V surface,V normal,float radius,Color color) {
+void beginLights() {head=total=glintCount=raySamples=0;}
+void lamp(V source,V surface,V normal,float radius,Color color,Reflection type) {
     if (settings.quality<RayFX || source.z<2.35f || source.z>54 ||
         fabsf(source.x)>source.z*1.32f+radius) return;
-    lights[head]={{source,radius},normal,dot3(surface,normal),color};
+    lights[head]={{source,radius},normal,dot3(surface,normal),color,type};
     head=(head+1)%maxLamps;
     if(total<maxLamps) ++total;
 }
@@ -243,5 +273,15 @@ void reflectRoad() {
     // Last submitted is the player. Prioritize the closest reflections.
     for(int k=1;k<=total && raySamples<budget;++k)
         image(lights[(head+maxLamps-k)%maxLamps]);
+}
+void applyGlints() {
+    for(int i=0;i<glintCount;++i) {
+        const Glint& g=glints[i];
+        for(int j=0;j<3;++j) for(int k=0;k<glintWidth;++k) {
+            if(!g.weight[j][k]) continue;
+            Color& c=pixels[g.start+j*width+k];
+            c=blend565(c,g.tint,g.weight[j][k]);
+        }
+    }
 }
 } // namespace rush
